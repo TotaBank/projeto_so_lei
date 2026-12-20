@@ -12,6 +12,11 @@
 
 #include "constantes.h" //ficheiro onde estao definidos os caminhos e as constantes para ambos os ficheiros
 
+//1 minuto equivale a 12 H
+//5 segundos equivalem a 1H simulada, a cada print de energia total fornecida passa 1 hora de simulador
+//fator multiplicativo de 12
+
+
 void tratar_sinal(int sig) {
     printf("CTRL+C detetado");
     // unlink nos fifos (neste caso da memoria partilhada)
@@ -38,13 +43,14 @@ int main(void){
 
 
     //criacao de descritores para named pipes
-    int fd_carregamento = open(PIPE_CARREGAMENTO, O_RDONLY); //cria um file descriptor, para escrever apenas
+    int fd_carregamento = open(PIPE_CARREGAMENTO, O_RDWR); //cria um file descriptor, para escrever apenas, adicionamos escrita e leitura mesmo so havendo leitura para que se fecharem 
+                                                            // os pipes o select das mensagens do pipe continue pronto 
     if (fd_carregamento == -1){
         printf("Erro ao criar um descriptor de ficheiro %s", PIPE_CARREGAMENTO);
         return 1;
     }
 
-    int fd_alertas = open(PIPE_ALERTAS, O_RDONLY); //cria um file descriptor, para escrever apenas
+    int fd_alertas = open(PIPE_ALERTAS, O_RDWR); //cria um file descriptor, para escrever apenas
     if (fd_alertas == -1){
         printf("Erro ao criar um descriptor de ficheiro %s", PIPE_ALERTAS);
         return 1;
@@ -59,24 +65,49 @@ int main(void){
     //mas nao vamos utilizar os restantes, apenas os dois iniciais
     int max_fd = fd_carregamento;
     if(fd_alertas > max_fd) max_fd=fd_alertas;
+
+
+    //dados para calcular potencias e energia carregadada
+    int contagem_carregadores = 0;
+    int potencia_atual =0;
+    double energia_total_fornecida = 0.0;
     while(1){
 
     FD_ZERO(&lista_fd); //inicializa o conjunto de descritores vazio
     FD_SET(fd_carregamento, &lista_fd);
     FD_SET(fd_alertas, &lista_fd);
 
-    int leitor_fd = select(max_fd+1, &lista_fd, NULL, NULL, NULL); // este comando vai fazer com que o programa espere por uma mensagem
+    //estrutura para poder utilizar o timeout do select para saber quantos postos existem e quanta energia estao a fornecer
+    struct timeval  timeout_value;
+    timeout_value.tv_sec = 3;
+    timeout_value.tv_usec = 0;
 
+    
+    int leitor_fd = select(max_fd+1, &lista_fd, NULL, NULL, &timeout_value); // este comando vai fazer com que o programa espere por uma mensagem
+    
     if (leitor_fd == -1){
         printf("Erro na criacao da lista para leitura de descritores");
         return 1;
+    } else if (leitor_fd == 0){
+        
+        //quando nao recebe valores ao fim de 3 segundos acontece isto
+        //com um fator de 12 (h_simuladas / min execucao), 100kw * 1 min execucao * 12 = 1200 kwh
+        //                                                 100kw * 5 seg "(1/12)"" * 12 = 100kw
+        // 5 segundos = 1/12 min
+        energia_total_fornecida += (potencia_atual*(1.0/12.0)*FATOR_MULTIPLICATIVO);
+        printf("[DADOS] Energia total fornecida: %.2f kWh| [DADOS] Potência a ser fornecida: %d kW | [DADOS] Carregadores ativos: %d\n", energia_total_fornecida, potencia_atual, contagem_carregadores);
+        contagem_carregadores = 0;
+        potencia_atual = 0;
+        
     }
     if (FD_ISSET(fd_carregamento, &lista_fd)){ //bloco de codigo para tratar mensagens de carregamento
         char mensagem_carregamento[TAMANHO_MENSAGEM_CARREGAMENTO];
         ssize_t n = read(fd_carregamento, mensagem_carregamento, TAMANHO_MENSAGEM_CARREGAMENTO);
-        if (n>0){                                                           
-            printf("%s\n", mensagem_carregamento);
+        if (n>0){
+            contagem_carregadores = contagem_carregadores + 1; //conta o valor como carregador ativo
+            potencia_atual = potencia_atual + atoi(mensagem_carregamento);
         }
+        
     }
     if (FD_ISSET(fd_alertas, &lista_fd)){ //bloco de codigo para tratar mensagens de alerta
         char mensagem_alerta[TAMANHO_MENSAGEM_ALERTA];

@@ -23,7 +23,7 @@ const int NUM_POTENCIAS = 6;
 bool sou_o_pid_mais_baixo(int indice, int* numero_filhos,estrutura_filho *filhos){
         int pid_mais_baixo = -1;
         for (int i = 0; i < *numero_filhos; i++){ //ciclo for é utilizado para obter o pid mais baixo ativo no momento
-            if(pid_mais_baixo == -1 && filhos[i].estado_atual == (estado) ATIVO){ //inicializar com o primeiro estado ativo que encontrar
+            if(pid_mais_baixo == -1 && filhos[i].estado_atual == (estado) ATIVO && filhos[i].pid > 0){ //inicializar com o primeiro estado ativo que encontrar e estiver inicializado
                 pid_mais_baixo = filhos[i].pid;
             }
 
@@ -66,8 +66,8 @@ int main(int argc, char *argv[]){
     
 
     //memoria partilhada
-    int fd_carregador = shm_open(MEM_ESTADO_FILHOS, O_CREAT | O_RDWR | O_EXCL, DEFFILEMODE); //objeto de memoria partilhada (descritor de ficheiro)
-    if (fd_carregador == -1  && errno != EEXIST) {
+    int fd_carregador = shm_open(MEM_ESTADO_FILHOS, O_CREAT | O_RDWR, DEFFILEMODE); //objeto de memoria partilhada (descritor de ficheiro)
+    if (fd_carregador == -1 ) {
             // Libertar recursos
             shm_unlink(MEM_ESTADO_FILHOS);
             printf("Falha na abertura da memória partilhada\n");
@@ -84,7 +84,7 @@ int main(int argc, char *argv[]){
         return 1;
     }
 
-    void* mem_carregador = mmap(0, numero_filhos*MEM_SIZE, PROT_WRITE, MAP_SHARED, fd_carregador, 0); //mapear objeto à memoria do computador
+    void* mem_carregador = mmap(0, numero_filhos*MEM_SIZE, PROT_READ | PROT_WRITE, MAP_SHARED, fd_carregador, 0); //mapear objeto à memoria do computador
     
     if (mem_carregador == MAP_FAILED) {
         // Libertar recursos
@@ -155,7 +155,7 @@ int main(int argc, char *argv[]){
 
 
             
-            int tempo_carregamento = rand()%90+30; // tempo em segundos: dos 30 segundos a 30seg+90seg = 120 seg(30seg-2min)
+            int tempo_carregamento = rand()%90+90; // tempo em segundos: dos 90 segundos a 90seg+90seg = 180seg(1.5min -3min)
             time_t tempo_limite = time(NULL) + tempo_carregamento; // usado para a verificacao do timer do while, tempo atual mais os segundos que é suposto executar
             
             //definir a mensagem a ser enviada para o gestor de energia, nunca muda de potencia na sua vida, apenas quando é inicializado
@@ -164,7 +164,7 @@ int main(int argc, char *argv[]){
 
             while(time(NULL) < tempo_limite){
                 sleep(INTERVALO_FUNCIONAMENTO_POSTO);
-                write(fd_carregamento, mensagem_carregamento, strlen(mensagem_carregamento)+1); //anunciar a quantidade de energia fornecida
+                write(fd_carregamento, mensagem_carregamento, TAMANHO_MENSAGEM_CARREGAMENTO); //anunciar a quantidade de energia fornecida
 
                 sem_wait(semaforo_memoria); 
                 //todos os processos devem verificar se alguem entrou em manutencao, caso o processo seja o pid mais baixo manda mensagema ao gestor
@@ -187,7 +187,7 @@ int main(int argc, char *argv[]){
                                 snprintf(mensagem_alerta, TAMANHO_MENSAGEM_ALERTA, "Aviso: O posto %d terminou a manutenção.", filhos[i].pid);
 
                             }
-                            write(fd_alertas, mensagem_alerta, strlen(mensagem_alerta)+1); //enviar a mensagem para o pipe
+                            write(fd_alertas, mensagem_alerta, TAMANHO_MENSAGEM_ALERTA); //enviar a mensagem para o pipe
 
                         }
 
@@ -196,7 +196,7 @@ int main(int argc, char *argv[]){
                 sem_post(semaforo_memoria);
 
                 int sortear_manutencao = rand()%20;
-                if (sortear_manutencao == 1){ //se sair 0 ou 6 entra em manutencao
+                if (sortear_manutencao == 1){ //se sair 1 entra em manutencao
                 //quando entra em manutencao o proprio processo atualiza a meoria partilhada e coloca o seu estado em manutencao
                     //alem disso da um sleep de 45 segundos
                     //depois da manutencao é necessario voltar ao estado ativo
@@ -233,6 +233,6 @@ int main(int argc, char *argv[]){
 
     close(fd_carregador); //fecha o ficheiro
     shm_unlink(MEM_ESTADO_FILHOS); //remove o segmento de memoria 
-    munmap(mem_carregador, MEM_SIZE); // remove o mmap da memoria
+    munmap(mem_carregador, numero_filhos*MEM_SIZE); // remove o mmap da memoria
     return 0;
 }

@@ -8,7 +8,7 @@
 
 #define SEM_MEMORIA "/sem_memoria"
 
-// falta definir a relacao de minutos para horas para realizar calculos de potencia
+#define FATOR_MULTIPLICATIVO 12
 #define INTERVALO_FUNCIONAMENTO_POSTO 5 //intervalo de segundos para enviar a energia e decidir se entra em manutencao
 #define INTERVALO_MANUTENCAO_POSTO 45 //tempo de manutencao do posto
 
