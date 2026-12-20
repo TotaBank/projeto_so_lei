@@ -9,9 +9,19 @@
 #include <sys/wait.h>
 #include <errno.h> //biblioteca utilizada para verificar a existencia do named pipe do sistema
 
-#include "caminhos_pipe.c" //ficheiro onde estao definidos os caminhos
+#include "constantes.h" //ficheiro onde estao definidos os caminhos e as constantes para ambos os ficheiros
 
+void tratar_sinal(int sig) {
+    printf("CTRL+C detetado");
+    // unlink nos fifos (neste caso da memoria partilhada)
+    shm_unlink(MEM_ESTADO_FILHOS); //remove o segmento de memoria 
+    unlink(PIPE_CARREGAMENTO);
+    unlink(PIPE_ALERTAS);
+    exit(1);
+}
 int main(void){
+    signal(SIGINT, tratar_sinal); //tratar ctrl-c
+
     //criacao named pipes (ficheiros)
     if((mkfifo(PIPE_CARREGAMENTO, 0666)) == -1 && errno != EEXIST){
         printf("Erro ao criar o named pipe %s", PIPE_CARREGAMENTO);
@@ -69,13 +79,16 @@ int main(void){
     printf("%s",mensagem);
     */
 
+    
+    
+    //Limpeza Final
     close(fd_carregamento);
     close(fd_alertas);
     unlink(PIPE_CARREGAMENTO);
     unlink(PIPE_ALERTAS);
-
+    shm_unlink(MEM_ESTADO_FILHOS); 
     return 0;
-
+    
 
 
 }
