@@ -1,13 +1,12 @@
 #ifndef CONSTANTES_H
 #define CONSTANTES_H
 
-#include <sys/types.h>
-
 #define PIPE_CARREGAMENTO "/tmp/pipe_carregamento"
 #define PIPE_ALERTAS "/tmp/pipe_alertas"
 
-#define MEM_ESTADO_FILHOS "/tmp/mem_estado"
+#define MEM_ESTADO_FILHOS "/mem_estado"
 
+#define SEM_MEMORIA "/sem_memoria"
 
 // falta definir a relacao de minutos para horas para realizar calculos de potencia
 #define INTERVALO_FUNCIONAMENTO_POSTO 5 //intervalo de segundos para enviar a energia e decidir se entra em manutencao
