@@ -22,6 +22,20 @@ void executar_posto(int indice){
     int valor = rand()%NUM_POTENCIAS;
     int potencia = POTENCIA_KW[valor];                                                                                                                  
     printf("[POSTO %d] Iniciado (índice %d).\n", getpid(), indice);
+    
+    //criacao de descritores para named pipes
+    int fd_carregamento = open(PIPE_CARREGAMENTO, O_WRONLY); //cria um file descriptor, para escrever apenas
+    if (fd_carregamento == -1){
+        printf("Erro ao criar um descriptor de ficheiro %s", PIPE_CARREGAMENTO);
+        return 1;
+    }
+
+    int fd_alertas = open(PIPE_ALERTAS, O_WRONLY); //cria um file descriptor, para escrever apenas
+    if (fd_alertas == -1){
+        printf("Erro ao criar um descriptor de ficheiro %s", PIPE_ALERTAS);
+        close(fd_carregamento);
+        return 1;
+    }//fim da criacao de descritores para named pipes
 
     //tem que se criar um tempo limite para o carregamento como 24H
     //tem que se criar um tempo regular para enviar o estado do carregamento, e um desses pode fazer com que o carregador entre em manutencao
@@ -30,16 +44,22 @@ void executar_posto(int indice){
     int tempo_carregamento = rand()%90+30; // dos 30 segundos a 30seg+90seg = 120 seg(30seg-2min)
     //como é que vou aplicar o tempo de carregamento?
     //talvez registe o momento em que comeca a carregar e a cada 5 segundos quando enviar a mensagem verifica sempre se ultrapassou o tempo de carregamento
+
+    //todos os processos devem verificar se alguem entrou em manutencao, caso o processo seja o pid mais baixo manda mensagema ao gestor
     while(1){
         sleep(5);
         int valor = rand()%10;
         if (valor%4 == 0){ //4, 8 entra em manutencao
-            entrar_em_manutencao(); //quando entro em manutencao, tenho que ir ver na memoria partilhada, qual o pid mais baixo e que esteja ativo
-                                    //ver como faco com que o pid mais baixo mande a mensagem para o gestor de energia
+            entrar_em_manutencao(); //quando entra em manutencao o proprio processo atualiza a meoria partilhada e coloca o seu estado em manutencao
+                                    //alem disso da um sleep de 45 segundos
+                                    //depois da manutencao é necessario voltar ao estado ativo
+            estado_ativo(); //falta fazer a funcao para entrar no estado ativo
         }
     }
 
-
+    close(fd_carregamento);//fecha o ficheiro
+    close(fd_alertas);//fecha o ficheiro
+    
 }
 
 
@@ -59,19 +79,6 @@ int main(int argc, char *argv[]){
         return 1;
     }
     
-    //criacao de descritores para named pipes
-    int fd_carregamento = open(PIPE_CARREGAMENTO, O_WRONLY); //cria um file descriptor, para escrever apenas
-    if (fd_carregamento == -1){
-        printf("Erro ao criar um descriptor de ficheiro %s", PIPE_CARREGAMENTO);
-        return 1;
-    }
-
-    int fd_alertas = open(PIPE_ALERTAS, O_WRONLY); //cria um file descriptor, para escrever apenas
-    if (fd_alertas == -1){
-        printf("Erro ao criar um descriptor de ficheiro %s", PIPE_ALERTAS);
-        close(fd_carregamento);
-        return 1;
-    }//fim da criacao de descritores para named pipes
 
     //memoria partilhada
     int fd_carregador = shm_open(MEM_ESTADO_FILHOS, O_CREAT | O_RDWR | O_EXCL, DEFFILEMODE); //objeto de memoria partilhada (descritor de ficheiro)
@@ -142,9 +149,7 @@ int main(int argc, char *argv[]){
 
 
 
-    //Limpeza Final
-    close(fd_carregamento);//fecha o ficheiro
-    close(fd_alertas);//fecha o ficheiro
+
     close(fd_carregador); //fecha o ficheiro
     shm_unlink(MEM_ESTADO_FILHOS); //remove o segmento de memoria 
     munmap(mem_carregador, MEM_SIZE); // remove o mmap da memoria
