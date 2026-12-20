@@ -14,7 +14,9 @@
 #include "constantes.h" //ficheiro onde estao definidos os caminhos e as constantes para ambos os ficheiros
 #include <errno.h> //biblioteca utilizada para verificar a existencia do named pipe do sistema
 
-
+//1 minuto equivale a 12 H
+//5 segundos equivalem a 1H simulada, a cada print de energia total fornecida passa 1 hora de simulador
+//fator multiplicativo de 12
 
 
 const int POTENCIA_KW[] = {7,11,22,50,100,150};

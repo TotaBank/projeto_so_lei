@@ -120,14 +120,6 @@ int main(void){
 
     }
 
-    /* teste leitura de uma mensagem
-    char mensagem[60];
-    read(fd_carregamento, mensagem, sizeof(mensagem));
-    printf("%s",mensagem);
-    */
-
-    
-    
     //Limpeza Final
     close(fd_carregamento);
     close(fd_alertas);

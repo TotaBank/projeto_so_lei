@@ -8,6 +8,9 @@
 
 #define SEM_MEMORIA "/sem_memoria"
 
+//1 minuto equivale a 12 H
+//5 segundos equivalem a 1H simulada, a cada print de energia total fornecida passa 1 hora de simulador
+//fator multiplicativo de 12
 #define FATOR_MULTIPLICATIVO 12
 #define INTERVALO_FUNCIONAMENTO_POSTO 5 //intervalo de segundos para enviar a energia e decidir se entra em manutencao
 #define INTERVALO_MANUTENCAO_POSTO 45 //tempo de manutencao do posto
